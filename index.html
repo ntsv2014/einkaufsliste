@@ -73,6 +73,10 @@ dialog label{font-size:13px;color:var(--mute)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
 .tile{position:relative;background:var(--card);border:0;border-radius:14px;padding:14px 6px 10px;text-align:center;font-size:13px;font-weight:600;color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.06);min-height:96px}
 .tile .e{display:block;font-size:34px;line-height:1.2;margin-bottom:4px}
+.tile .warnB{position:absolute;top:6px;left:6px;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:#f59e0b;color:#111;font-size:13px}
+.saleErr{background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:12px;padding:12px 14px;margin:4px 0 12px;font-size:14px}
+.saleErr ul{margin:8px 0 12px;padding-left:20px}
+.saleErr .btn{text-decoration:none;text-align:center;box-sizing:border-box;margin-top:4px}
 .tile .n{position:absolute;top:6px;right:6px;min-width:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:#111;font-size:12px}
 .ghead{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
 .ghead button{border:0;background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;font-size:16px}
@@ -655,8 +659,8 @@ function renderHome(){
     const hits=data.katalog.filter(p=>label(p).toLowerCase().includes(q)).sort((a,b)=>(f[b.id]||0)-(f[a.id]||0)).slice(0,25);
     html+=hits.map(prow).join('')+`<button class="btn sec" data-new="1">＋ „${esc(query)}“ als neuen Artikel anlegen</button>`;
   }else{
-    const nSale=data.katalog.filter(onSale).length, nAlt=altSale().length;
-    html+=`<div class="tiles">${nSale||nAlt?`<button class="tile saleTile" data-g="${SALE_G}"><span class="e"><span class="saleBig">%</span></span>Angebote${nSale?`<span class="n">${nSale}</span>`:''}</button>`:''}${groups().map(k=>`<button class="tile" data-g="${esc(k)}"><span class="e">${ICON[k]||'📦'}</span>${esc(k)}${on[k]?`<span class="n">${on[k]}</span>`:''}</button>`).join('')}</div>`;
+    const nSale=data.katalog.filter(onSale).length, nAlt=altSale().length, warn=saleWarn();
+    html+=`<div class="tiles">${nSale||nAlt||warn?`<button class="tile saleTile" data-g="${SALE_G}"><span class="e"><span class="saleBig">%</span></span>Angebote${warn?'<span class="warnB" title="Angebote-Aktualisierung mit Fehlern">⚠</span>':''}${nSale?`<span class="n">${nSale}</span>`:''}</button>`:''}${groups().map(k=>`<button class="tile" data-g="${esc(k)}"><span class="e">${ICON[k]||'📦'}</span>${esc(k)}${on[k]?`<span class="n">${on[k]}</span>`:''}</button>`).join('')}</div>`;
   }
   $('#main').innerHTML=html;
   bindSearch(); bindRows();
@@ -761,6 +765,14 @@ function bindSearch(){
 /* Pseudo-Gruppe „Angebote“: alle Katalogprodukte mit gültigem Angebot (bleiben zusätzlich in ihren Gruppen) */
 const SALE_G='__angebote__';
 /* Alternativen: data.alternativen = [{fuer:<Katalog-id>, geschaeft, bis, name, marke, titel}] – gleiche Produktart, andere Marke, im Angebot */
+/* Status der automatischen Angebots-Aktualisierung: data.angeboteStatus = {am, fehler:[Texte], chat:<Link>}.
+   Nur der Administrator sieht Fehler: Kachel bleibt sichtbar mit ⚠, beim Öffnen die Fehlermeldung statt der Produkte. */
+const saleWarn=()=>myRole==='admin'&&!!data.angeboteStatus?.fehler?.length;
+function saleErr(){
+  const st=data.angeboteStatus, am=st.am?new Date(st.am+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}):'';
+  const ok=/^https:\/\/claude\.ai\//.test(st.chat||'');
+  return `<div class="saleErr"><b>⚠ Angebote${am?' vom '+esc(am):''} konnten nicht vollständig aktualisiert werden</b><ul>${st.fehler.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>${ok?`<a class="btn" href="${esc(st.chat)}" target="_blank" rel="noopener">Im Chat mit Claude öffnen</a>`:''}</div>`;
+}
 const altSale=()=>(data.alternativen||[]).filter(a=>(!a.bis||a.bis>=today())&&prod(a.fuer));
 const altProd=a=>data.katalog.find(p=>p.name===a.name&&(p.marke||'')===(a.marke||'')&&p.geschaeft===a.geschaeft);
 /* gleiche Alternative für mehrere eigene Produkte nur einmal zeigen („statt A, B“) */
@@ -791,6 +803,11 @@ async function altCart(i){
 }
 function renderGroup(){
   const f=freq();
+  if(group===SALE_G&&saleWarn()){
+    $('#main').innerHTML=`<div class="ghead"><button id="gBack">‹ Zurück</button><h3>% Angebote</h3></div>${saleErr()}`;
+    $('#gBack').onclick=()=>{view='home';render()};
+    return;
+  }
   if(group===SALE_G){
     const ps=data.katalog.filter(onSale).sort((a,b)=>SHOPS().indexOf(a.geschaeft)-SHOPS().indexOf(b.geschaeft)||groups().indexOf(a.kategorie)-groups().indexOf(b.kategorie)||a.name.localeCompare(b.name,'de'));
     const bis=[...new Set(ps.map(p=>data.angebote[p.id]?.bis).filter(Boolean))].sort();
