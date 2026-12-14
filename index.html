@@ -1374,9 +1374,6 @@ function renderSetup(){
     <label>Datei</label><input id="sPath" value="${esc(c.path)}" autocapitalize="off">
     <label>Schlüssel (Fine-grained Token)</label><input id="sToken" type="password" value="${esc(c.token)}" autocapitalize="off" placeholder="github_pat_…">
     <button class="btn" id="sGo">Verbinden</button>
-    ${cfg?`<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)"><label>Klausuren-App mit diesem Schlüssel anmelden</label>
-      <div style="display:flex;gap:8px"><button class="btn sec" id="sKaCopy" style="flex:1">📋 Link kopieren</button><button class="btn sec" id="sKaOpen" style="flex:1">🎓 Öffnen</button></div>
-      <p style="font-size:13px;color:var(--mute);margin:4px 0 0">Link in Safari einfügen – danach dort „Zum Home-Bildschirm“.</p></div>`:''}
     ${cfg?'<button class="btn sec" id="sOut">Schlüssel von diesem Gerät entfernen</button>':''}
     <div class="err" id="sErr"></div></div>`;
   $('#sGo').onclick=async()=>{
@@ -1395,9 +1392,6 @@ function renderSetup(){
   };
   $('#sPaste')&&($('#sPaste').onclick=async()=>{try{await tryInvite(await navigator.clipboard.readText())}catch{$('#sInvErr').textContent='Kein Zugriff auf die Zwischenablage – bitte den Link unten hineinkopieren.';$('#sInv').focus()}});
   $('#sInv')&&($('#sInv').oninput=()=>tryInvite($('#sInv').value.trim()));
-  const kaLink=()=>'https://ntsv2014.github.io/klassenarbeiten/#invite='+btoa(unescape(encodeURIComponent(JSON.stringify({n:cfg.name,t:cfg.token}))));
-  $('#sKaCopy')&&($('#sKaCopy').onclick=async()=>{try{await navigator.clipboard.writeText(kaLink());setStatus('Link kopiert – in Safari einfügen')}catch{prompt('Link kopieren:',kaLink())}});
-  $('#sKaOpen')&&($('#sKaOpen').onclick=()=>{location.href=kaLink()});
   $('#sOut')&&($('#sOut').onclick=()=>{localStorage.removeItem(LS);cfg=null;data=null;renderSetup()});
   $('#sBack')&&($('#sBack').onclick=()=>{view='info';render()});
   if(inApp&&myRole==='admin') renderFamily();
