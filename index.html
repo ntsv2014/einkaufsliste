@@ -1258,7 +1258,7 @@ function renderInfo(){
     <button class="btn sec" id="iCat">✎ Produktkatalog bearbeiten</button>
     <button class="btn sec" id="iStats">▤ Statistik</button>
     <button class="btn sec" id="iSync">⟳ Jetzt neu laden</button>
-    <button class="btn sec" id="iCfg">⚙︎ Einstellungen / Schlüssel</button></div>`;
+    <button class="btn sec" id="iCfg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen / Schlüssel</button></div>`;
   $('#iStats').onclick=()=>{view='stats';render()};
   $('#iNew').onclick=()=>newProduct(false);
   $('#iCat').onclick=()=>{view='catalog';catQ='';catShop='';render();scrollTo(0,0)};
@@ -1358,7 +1358,7 @@ function renderSetup(){
   const inApp=!!(cfg&&data);
   if(inApp){view='setup';renderTabs()} else $('#tabs').innerHTML='';
   const c=cfg||{owner:'',repo:'einkaufsliste-daten',path:'liste.json',token:'',name:''};
-  $('#main').innerHTML=`${inApp?`<div class="ghead"><button id="sBack">‹ Zurück</button><h3>⚙︎ Einstellungen</h3></div>`:''}
+  $('#main').innerHTML=`${inApp?`<div class="ghead"><button id="sBack">‹ Zurück</button><h3><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen</h3></div>`:''}
     ${inApp&&myRole==='admin'?`<div class="setup" id="family" style="margin-bottom:12px"></div>`:''}
     ${inApp?'':`<div class="setup" style="margin-bottom:12px"><h3 style="margin-top:0">Mit Einladung</h3>
       <p style="font-size:14px;color:var(--mute);margin-top:0">Einladungslink kopiert? Dann hier einfügen – fertig.</p>
