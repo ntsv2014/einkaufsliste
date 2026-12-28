@@ -511,7 +511,7 @@ $('#fFotoIn').onchange=async e=>{
   $('#dlg').close(); let ok=0;
   for(const f of files){setStatus(`Foto ${ok+1}/${files.length} wird hochgeladen…`);try{await uploadPhoto(f);ok++}catch(err){setStatus('⚠︎ '+err.message);break}}
   if(ok){
-    setStatus(`${ok} Foto${ok>1?'s':''} hochgeladen – ab morgen im Katalog`);
+    setStatus(`${ok} Foto${ok>1?'s':''} hochgeladen – in wenigen Minuten im Katalog`);
     if(!localStorage.getItem('einkauf.fotoHinweis')){localStorage.setItem('einkauf.fotoHinweis','1');
       alert('Danke! Fotos werden einmal täglich abends ausgewertet.\nDas Produkt ist am Folgetag im Katalog.')}
   }
@@ -1248,7 +1248,7 @@ async function uploadPhoto(file,dir='fotos',tag=''){
 async function showPending(){
   const el=$('#iFotoInfo'); if(!el) return;
   try{const r=await fetch(fotoApi()+'?t='+Date.now(),{headers:hdr()});const n=r.ok?(await r.json()).filter(x=>/\.jpe?g$/i.test(x.name)).length:0;
-    if($('#iFotoInfo')) $('#iFotoInfo').textContent=n?`${n} Foto${n>1?'s':''} warte${n>1?'n':'t'} auf Übernahme – ab morgen im Katalog`:''}catch{}
+    if($('#iFotoInfo')) $('#iFotoInfo').textContent=n?`${n} Foto${n>1?'s':''} warte${n>1?'n':'t'} auf Übernahme – gleich im Katalog`:''}catch{}
 }
 function renderInfo(){
   $('#main').innerHTML=`<div class="setup"><h3 style="margin-top:0">ⓘ Einkaufsliste</h3>
