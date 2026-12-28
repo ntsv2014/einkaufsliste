@@ -398,7 +398,8 @@ async function checkDevice(){
   const g=data.geraete||{}, e=g[myHash];
   if(e){
     myRole=e.rolle;
-    if(e.rolle!=='admin'&&e.geraet!==deviceId) throw new Error('BLOCKED');
+    /* zugang.ok: in der Schlüssel-App als weiteres Gerät eingerichtet */
+    if(e.rolle!=='admin'&&e.geraet!==deviceId&&localStorage.getItem('zugang.ok')!==myHash) throw new Error('BLOCKED');
     return;
   }
   /* erster Start mit diesem Schlüssel: der allererste wird Administrator, alle weiteren Familienmitglieder */
@@ -1453,5 +1454,6 @@ let iosInvite=null;
 iosInvite?renderIosInstall(iosInvite.link,iosInvite.name):cfg?refresh():renderSetup();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script src="/schluessel/wache.js" async></script>
 </body>
 </html>
