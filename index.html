@@ -171,6 +171,8 @@ nav button.on .dot{box-shadow:0 0 0 1.5px var(--bg)}
 .newp small{color:var(--mute)}
 .dlghead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .dlghead h3{margin:0;flex:1;white-space:nowrap}
+.otherH{font-size:12.5px;color:var(--mute);margin:10px 2px 4px;font-weight:600}
+.sonst{font-style:italic;opacity:.75}
 .bcbtn{flex:none;border:0;border-radius:10px;background:var(--hdr);color:#fff;width:48px;height:40px;display:grid;place-items:center}
 .crow{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:8px;margin-bottom:3px;font-size:15px}
 .crow.tint{background:hsl(var(--h) var(--ts) var(--tl))}
@@ -423,14 +425,17 @@ const prod=id=>data.katalog.find(p=>p.id===id);
 const label=p=>p.marke?`${p.marke} ${p.name}`:p.name;
 function freq(){const f={};for(const h of data.historie)f[h.id]=(f[h.id]||0)+1;return f}
 function lastBought(id){let d='';for(const h of data.historie)if(h.id===id&&h.datum>d)d=h.datum;return d}
-function shopItems(s){return data.liste.filter(l=>{const p=prod(l.id);return p&&p.geschaeft===s})}
+/* Geschäft eines Listeneintrags: Standard ist das Geschäft des Produkts, „bei“ setzt es für diesen Einkauf um */
+const entryShop=(l,d=data)=>l.bei||d.katalog.find(p=>p.id===l.id)?.geschaeft;
+function shopItems(s){return data.liste.filter(l=>prod(l.id)&&entryShop(l)===s)}
 
 /* Pro Produkt gibt es höchstens einen Listeneintrag. Ist er schon abgehakt und wird erneut etwas gewünscht,
    wird er wieder geöffnet (Menge = neue Gesamtmenge). Ältere Doppeleinträge werden beim Laden zusammengeführt. */
-function putOnList(d,id,f){
-  const e=d.liste.find(l=>l.id===id);
+function putOnList(d,id,f,bei){
+  let e=d.liste.find(l=>l.id===id);
   if(e){f(e);if(e.erledigt){e.erledigt=false;delete e.um}}
-  else{const n={id,anzahl:0,von:cfg.name||'',am:today(),ts:Date.now()};f(n);d.liste.push(n)}
+  else{e={id,anzahl:0,von:cfg.name||'',am:today(),ts:Date.now()};f(e);d.liste.push(e)}
+  if(bei!==undefined){const std=d.katalog.find(p=>p.id===id)?.geschaeft;if(bei&&bei!==std)e.bei=bei;else delete e.bei}
 }
 function mergeDupes(d){
   const by={};
@@ -474,7 +479,7 @@ function remove(id){change('− '+label(prod(id)),d=>{d.liste=d.liste.filter(l=>
 function finish(s=shop,auto=false){
   const n=shopItems(s).filter(l=>l.erledigt).length; if(!n) return;
   return change(`${auto?'Automatisch abgeschlossen':'Einkauf'} ${shopName(s)}: ${n} Artikel`,d=>{
-    const done=d.liste.filter(l=>l.erledigt&&prod(l.id)?.geschaeft===s);
+    const done=d.liste.filter(l=>l.erledigt&&entryShop(l,d)===s);
     /* Die abgehakten Artikel tauschen ihre Plätze im Laufweg so, dass sie der tatsächlichen Abhak-Reihenfolge entsprechen */
     const seq=[...done].sort((a,b)=>(a.um||0)-(b.um||0)).map(l=>d.katalog.find(x=>x.id===l.id)).filter(Boolean);
     if(seq.length>1){
@@ -642,11 +647,11 @@ function groups(){
 }
 const openEntry=id=>data.liste.find(l=>l.id===id);  /* auch abgehakte, noch nicht abgeschlossene */
 /* Menge auf der Liste setzen (0 = entfernen) */
-function setOnList(id,n){
+function setOnList(id,n,bei){
   const p=prod(id);
-  return change(`${n?'= '+n+'×':'−'} ${label(p)}`,d=>{
+  return change(`${n?'= '+n+'×':'−'} ${label(p)}${bei&&bei!==p.geschaeft?' → '+shopName(bei):''}`,d=>{
     if(!n){d.liste=d.liste.filter(l=>l.id!==id);return}
-    putOnList(d,id,e=>{e.anzahl=n});
+    putOnList(d,id,e=>{e.anzahl=n},bei);
   });
 }
 function askShop(p){
@@ -658,9 +663,11 @@ function askShop(p){
     dl.showModal();
   });
 }
-async function send(id){
+async function send(id,at){
   const p=prod(id), n=cnt[id]??(openEntry(id)?.anzahl||suggest(id)), e0=openEntry(id);
-  if(e0&&!e0.erledigt&&n===e0.anzahl){setStatus('Steht schon auf der Liste');return}
+  if(at&&at!==p.geschaeft&&SHOPS().includes(at)){delete cnt[id];await setOnList(id,n,at);setStatus(`${label(p)} auf die ${shopName(at)}-Liste`);return}
+  if(e0&&!e0.erledigt&&n===e0.anzahl&&(!at||entryShop(e0)===at)){setStatus('Steht schon auf der Liste');return}
+  if(at){delete cnt[id];return setOnList(id,n,at)}
   if(!SHOPS().includes(p.geschaeft)){
     const s=await askShop(p); if(!s) return;
     await change(`${label(p)} → ${s}`,d=>{const x=d.katalog.find(x=>x.id===id);if(x){x.geschaeft=s;delete x.auchBei}});
@@ -690,15 +697,16 @@ const abTag=ab=>ab&&ab>today()?`<span class="saleAb">ab ${new Date(ab+'T12:00').
 const saleTag=p=>{if(!onSale(p))return '';const t=abTag(data.angebote[p.id].ab);return t?`<span style="white-space:nowrap">${SALE}${t}</span>`:SALE};
 const CART_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h3l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.2a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6.4"/><circle cx="9.8" cy="20" r="1.4" fill="currentColor"/><circle cx="17.6" cy="20" r="1.4" fill="currentColor"/></svg>';
 /* Produktzeile: Menge antippen (Walze), Einkaufswagen in Geschäftsfarbe = auf die Liste / wieder herunter */
-function prow(p){
-  const e=openEntry(p.id), n=cnt[p.id]??(e?.anzahl||suggest(p.id)), sh=SHOPS().includes(p.geschaeft)?p.geschaeft:'none';
+function prow(p,at){
+  const e0=openEntry(p.id), e=e0&&(!at||entryShop(e0)===at)?e0:null, n=cnt[p.id]??(e0?.anzahl||suggest(p.id)), sh=at||(SHOPS().includes(p.geschaeft)?p.geschaeft:'none');
   const cls=sh==='edeka'?'c-e':sh==='budni'?'c-b':'c-o';
   return `<div class="prow tint" style="--h:${hueOf(p.kategorie)}"><div class="t" data-edit="${p.id}">${esc(p.name)}${saleTag(p)}<br><small>${esc([p.marke,p.menge].filter(Boolean).join(' · '))}</small></div>
     <button class="qbtn" data-q="${p.id}" title="Menge ändern">${fmtQ(p,n)}</button>
-    <button class="cartb ${cls} ${e?'in':''}" data-cart="${p.id}" title="${e?'Von der Liste nehmen':'Auf die '+esc(sh==='none'?'':shopName(sh))+'-Liste'}">${CART_SVG}${e?'<span class="ck">✓</span>':''}</button></div>`;
+    <button class="cartb ${cls} ${e?'in':''}" data-cart="${p.id}"${at?` data-at="${at}"`:''} title="${e?'Von der Liste nehmen':'Auf die '+esc(sh==='none'?'':shopName(sh))+'-Liste'}">${CART_SVG}${e?'<span class="ck">✓</span>':''}</button></div>`;
 }
-async function cartClick(id){
-  const e=openEntry(id);
+async function cartClick(id,at){
+  const e0=openEntry(id), e=e0&&(!at||entryShop(e0)===at)?e0:null;
+  if(!e&&at) return send(id,at);
   if(e){delete cnt[id];await setOnList(id,0);setStatus(label(prod(id))+' von der Liste genommen');return}
   await send(id);
 }
@@ -768,7 +776,7 @@ function bindRows(){
   const m=$('#main');
   const cur=id=>cnt[id]??(openEntry(id)?.anzahl||suggest(id));
   m.querySelectorAll('[data-q]').forEach(bindQtyDrag);
-  m.querySelectorAll('[data-cart]').forEach(b=>b.onclick=()=>cartClick(b.dataset.cart));
+  m.querySelectorAll('[data-cart]').forEach(b=>b.onclick=()=>cartClick(b.dataset.cart,b.dataset.at));
   m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(b.dataset.edit));
   m.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>send(b.dataset.send));
   m.querySelectorAll('[data-new]').forEach(e=>e.onclick=newProduct);
@@ -1015,7 +1023,7 @@ function renderTabs(){
   $('#bHome').classList.toggle('on',view==='home'||view==='group');
   /* Punkt am Tab: seit dem letzten Besuch dieses Tabs hat jemand anderes etwas auf die Liste gesetzt */
   const seen=JSON.parse(localStorage.getItem(SEEN_KEY)||'{}');
-  const fresh=(ids,key)=>data.liste.some(l=>!l.erledigt&&(l.ts||0)>(seen[key]||0)&&l.von!==cfg.name&&ids.includes(prod(l.id)?.geschaeft));
+  const fresh=(ids,key)=>data.liste.some(l=>!l.erledigt&&(l.ts||0)>(seen[key]||0)&&l.von!==cfg.name&&ids.includes(entryShop(l)));
   const dot=b=>b?'<span class="dot"></span>':'';
   $('#tabs').innerHTML=CORE.map(id=>`<button data-v="shop" data-s="${id}" class="${view==='shop'&&id===shop?'on':''}" title="${esc(shopName(id))}">${TABLABEL[id]||esc(shopName(id))}${dot(fresh([id],id))}</button>`).join('')
     +`<button data-v="extra" class="${view==='extra'?'on':''}">Andere${dot(fresh(EXTRAS().map(g=>g.id),'andere'))}</button>`
@@ -1034,7 +1042,7 @@ function go(v,s){query='';panel=null;xq=null;addingShop=false;openX=null;editNot
 $('#bHome').onclick=()=>go('home');
 function listRow(l){const p=prod(l.id);return `<div class="swipe"><div class="sw-del">🗑 Löschen</div><div class="sw-ok">${l.erledigt?'↺ Zurück':'✓ Erledigt'}</div>
       <div class="item tint ${l.erledigt?'done':''}" style="--h:${hueOf(p.kategorie)}" data-t="${l.id}">
-        <span class="t">${saleTag(p)}${esc(p.name)}${p.marke?` <small>${esc(p.marke)}</small>`:''}</span>
+        <span class="t">${saleTag(p)}${esc(p.name)}${l.bei?` <small class="sonst">(sonst ${esc(shopName(p.geschaeft))})</small>`:''}${p.marke?` <small>${esc(p.marke)}</small>`:''}</span>
         <span class="qty">${fmtQ(p,l.anzahl||1)}</span></div></div>`}
 /* Tippen oder nach links wischen = erledigt (bzw. zurück), nach rechts wischen = löschen */
 function bindList(){
@@ -1141,7 +1149,8 @@ function deleteShop(id){
   if(!confirm(msg)) return;
   change('Geschäft gelöscht: '+shopName(id),d=>{
     const ids=new Set(d.katalog.filter(p=>p.geschaeft===id).map(p=>p.id));
-    d.liste=d.liste.filter(l=>!ids.has(l.id));
+    d.liste=d.liste.filter(l=>!ids.has(l.id)||(l.bei&&l.bei!==id));
+    for(const l of d.liste) if(l.bei===id) delete l.bei;
     for(const p of d.katalog) if(p.geschaeft===id) p.geschaeft='';
     d.geschaefte=d.geschaefte.filter(g=>g.id!==id);
     if(d.reihenfolge) delete d.reihenfolge[id];
@@ -1170,19 +1179,21 @@ function shopBody(sh){
   const own=data.katalog.filter(p=>p.geschaeft===sh||p.auchBei===sh);
   const score=p=>(f[p.id]||0)*10+(p.favorit?5:0);
   const cand=own;
-  let html=`<div class="seg"><button id="pSearch" class="${panel==='search'?'on':''}">🔍 Suchen/Neu</button><button id="pTop" class="${panel==='top'?'on':''}">⭐ Top-Hits</button><button id="pZettel" class="zbtn" title="Handgeschriebenen Einkaufszettel fotografieren">📷 Zettel</button></div>
+  let html=`<div class="seg"><button id="pSearch" class="${panel==='search'?'on':''}">🔍 Suchen/Neu</button><button id="pTop" class="${panel==='top'?'on':''}">⭐ Top-Hits</button><button id="pZettel" class="zbtn" title="Handgeschriebenen Einkaufszettel fotografieren"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 8.5A2 2 0 0 1 5 6.5h2.2l1.6-2.2h6.4l1.6 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/></svg> Zettel</button></div>
     <input type="file" id="zIn" accept="image/*" capture="environment" hidden>`;
   if(panel==='search'){
     html+=`<div class="add"><input id="q" placeholder="Artikel suchen oder neu…" autocomplete="off" value="${esc(query)}"><button class="scanb" id="bScan" title="Barcode scannen">${BC_ICON}</button></div>`;
     if(query){
       const q=query.toLowerCase();
       const hits=cand.filter(p=>label(p).toLowerCase().includes(q)||p.kategorie.toLowerCase().includes(q)).sort((a,b)=>score(b)-score(a)).slice(0,12);
-      html+=hits.map(prow).join('')+`<button class="btn sec" data-new="1" style="margin:4px 0 8px">＋ „${esc(query)}“ als neuen Artikel anlegen</button>`;
+      const hitSet=new Set(hits.map(p=>p.id));
+      const other=data.katalog.filter(p=>!hitSet.has(p.id)&&(label(p).toLowerCase().includes(q)||p.kategorie.toLowerCase().includes(q))).sort((a,b)=>score(b)-score(a)).slice(0,8);
+      html+=hits.map(p=>prow(p,sh)).join('')+(other.length?`<div class="otherH">Aus anderen Geschäften – kommt auf diese Liste</div>`+other.map(p=>prow(p,sh).replace('<br><small>',`<br><small>${esc(shopName(p.geschaeft))}${p.marke||p.menge?' · ':''}`)).join(''):'')+`<button class="btn sec" data-new="1" style="margin:4px 0 8px">＋ „${esc(query)}“ als neuen Artikel anlegen</button>`;
     }
   }else if(panel==='top'){
     const top=[...own].sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name,'de'));
     html+=`<div class="toplist"><div class="tophead"><span>${esc(shopName(sh))} – nach Häufigkeit</span><button id="pClose">✕ Schließen</button></div>
-      ${top.map(p=>prow(p).replace(/(<div class="prow[^>]*>)/,`$1<span class="hits">${f[p.id]||''}</span>`)).join('')||'<div class="empty">Noch keine Produkte für dieses Geschäft.</div>'}
+      ${top.map(p=>prow(p,sh).replace(/(<div class="prow[^>]*>)/,`$1<span class="hits">${f[p.id]||''}</span>`)).join('')||'<div class="empty">Noch keine Produkte für dieses Geschäft.</div>'}
       ${top.length>6?'<button class="btn sec" id="pClose2" style="margin:4px 0 0">Liste schließen</button>':''}</div>`;
   }
   const items=shopItems(sh);
