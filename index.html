@@ -1088,13 +1088,14 @@ function bindList(){
 function renderExtras(){
   let html='';
   if(openX&&!EXTRAS().some(g=>g.id===openX)) openX=null;
-  for(const g of EXTRAS()){
+  /* Ist ein Geschäft aufgeklappt, steht nur seine Karte da; Tipp auf den Kopf oder „Alles eingekauft“ zeigt wieder alle */
+  for(const g of EXTRAS().filter(g=>!openX||g.id===openX)){
     const n=shopItems(g.id).filter(l=>!l.erledigt).length, isOpen=openX===g.id;
     html+=`<div class="scard ${isOpen?'open':''}"><div class="shead" data-ox="${g.id}"><span class="chev">${isOpen?'▾':'▸'}</span><b>${esc(g.name)}</b>${n?'<span class="ydot" title="Liste nicht leer"></span>':''}<span style="flex:1"></span><button class="del" data-del="${g.id}" title="Geschäft löschen">🗑</button></div>
       ${isOpen?`<div class="sbody">${shopBody(g.id)}</div>`:''}</div>`;
   }
   if(!EXTRAS().length) html+=`<div class="empty">Noch keine weiteren Geschäfte.</div>`;
-  html+=addingShop?`<div class="scard"><div class="add"><input id="newShop" placeholder="Name des Geschäfts" autocomplete="off"><button class="scanb" id="newShopOk" title="Anlegen" style="font-size:20px">✓</button></div><button class="btn sec" id="newShopX" style="padding:10px;margin-top:6px">Abbrechen</button></div>`
+  if(!openX) html+=addingShop?`<div class="scard"><div class="add"><input id="newShop" placeholder="Name des Geschäfts" autocomplete="off"><button class="scanb" id="newShopOk" title="Anlegen" style="font-size:20px">✓</button></div><button class="btn sec" id="newShopX" style="padding:10px;margin-top:6px">Abbrechen</button></div>`
     :`<button class="btn sec" id="addShop">＋ Geschäft hinzufügen</button>`;
   $('#main').innerHTML=html;
   if(openX) bindShop(openX);
@@ -1224,7 +1225,7 @@ function bindShop(sh){
   bindSearch();
   bindList();
   $('#fin')&&($('#fin').onclick=()=>finish(sh));
-  $('#allDone')&&($('#allDone').onclick=()=>allBought(sh));
+  $('#allDone')&&($('#allDone').onclick=async()=>{await allBought(sh);if(view==='extra'&&openX===sh){openX=null;render();scrollTo(0,0)}});
   bindRows();
   $('#pSearch').onclick=()=>{panel=panel==='search'?null:'search';query='';render();if(panel==='search')$('#q').focus()};
   $('#pTop').onclick=()=>{panel=panel==='top'?null:'top';query='';render()};
