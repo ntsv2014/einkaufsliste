@@ -221,6 +221,7 @@ nav button.on .dot{box-shadow:0 0 0 1.5px var(--bg)}
       <div style="flex:1"><label>Geschäft</label><select id="fShop"></select></div>
       <div style="flex:1"><label>Kategorie</label><input id="fKat" list="kats"></div>
     </div>
+    <div id="fShopNewBox" hidden><label>Neues Geschäft</label><input id="fShopNew" placeholder="Name des Geschäfts" autocomplete="off"></div>
     <div class="row">
       <div style="flex:1"><label>Maßeinheit</label><select id="fEinh"></select></div>
       <div style="flex:1"><label>Packungsgröße (optional)</label><input id="fMenge" placeholder="z. B. 500 g"></div>
@@ -496,7 +497,8 @@ async function autoFinish(){
 }
 function newProduct(toList=true){
   const defShop=newShopDefault||(view==='shop'?shop:view==='extra'&&openX?openX:''); newShopDefault='';
-  $('#fShop').innerHTML=`<option value="">– bitte wählen –</option>`+data.geschaefte.filter(g=>SHOPS().includes(g.id)).map(g=>`<option value="${g.id}" ${g.id===defShop?'selected':''}>${esc(g.name)}</option>`).join('');
+  $('#fShop').innerHTML=`<option value="">– bitte wählen –</option>`+data.geschaefte.filter(g=>SHOPS().includes(g.id)).map(g=>`<option value="${g.id}" ${g.id===defShop?'selected':''}>${esc(g.name)}</option>`).join('')+`<option value="__neu">＋ Neu …</option>`;
+  $('#fShopNewBox').hidden=true;$('#fShopNew').value='';
   $('#kats').innerHTML=[...new Set(data.katalog.map(p=>p.kategorie))].map(k=>`<option value="${esc(k)}">`).join('');
   $('#fName').value=query;$('#fMarke').value='';$('#fKat').value=view==='group'?group:'';$('#fMenge').value='';
   $('#fEinh').innerHTML=Object.keys(EINH).map(u=>`<option>${u}</option>`).join('');$('#fEinh').value='Stück';
@@ -519,12 +521,12 @@ $('#fFotoIn').onchange=async e=>{
   showPending();
 };
 $('#fScanNew').onclick=async()=>{
-  const keep={n:$('#fName').value,m:$('#fMarke').value,k:$('#fKat').value,s:$('#fShop').value,e:$('#fEinh').value,g:$('#fMenge').value,t:$('#fToList').checked};
+  const keep={n:$('#fName').value,m:$('#fMarke').value,k:$('#fKat').value,s:$('#fShop').value,e:$('#fEinh').value,g:$('#fMenge').value,t:$('#fToList').checked,sn:$('#fShopNew').value};
   $('#dlg').close();
   const code=await scanBarcode(); if(!code){$('#dlg').showModal();return}
   const known=byEan(code);
   query=keep.n; newProduct(keep.t); query='';
-  $('#fMarke').value=keep.m;$('#fKat').value=keep.k;$('#fShop').value=keep.s;$('#fEinh').value=keep.e;$('#fMenge').value=keep.g;
+  $('#fMarke').value=keep.m;$('#fKat').value=keep.k;$('#fShop').value=keep.s;$('#fShopNew').value=keep.sn;$('#fShopNewBox').hidden=keep.s!=='__neu';$('#fEinh').value=keep.e;$('#fMenge').value=keep.g;
   if(known){$('#dlg').close();setStatus(`Barcode gehört schon zu: ${label(known)}`);return showProduct(known.id)}
   await fillFromCode(code,true);
 };
@@ -554,16 +556,28 @@ function renderAssList(){
   $('#fAssList').querySelectorAll('[data-ass]').forEach(b=>b.onclick=()=>assignTo(b.dataset.ass));
 }
 $('#fAssQ').oninput=renderAssList;
+$('#fShop').onchange=()=>{const n=$('#fShop').value==='__neu';$('#fShopNewBox').hidden=!n;if(n)$('#fShopNew').focus()};
+function newShopId(name){return name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)+'-'+Date.now().toString(36).slice(-4)}
+/* Geschäft aus dem Dialog: bei „＋ Neues Geschäft“ vorhandenes gleichen Namens nehmen, sonst neu anlegen */
+function dlgShop(){
+  const v=$('#fShop').value; if(v!=='__neu') return {id:v};
+  const name=$('#fShopNew').value.trim(); if(!name) return {id:''};
+  const ex=data.geschaefte.find(g=>g.name.toLowerCase()===name.toLowerCase()); if(ex) return {id:ex.id};
+  return {id:newShopId(name),neu:{name}};
+}
+const addDlgShop=(d,sh)=>{if(sh.neu&&!d.geschaefte.some(g=>g.id===sh.id))d.geschaefte.push({id:sh.id,name:sh.neu.name})};
 $('#dlgForm').onsubmit=e=>{
   e.preventDefault();
   const name=$('#fName').value.trim(); if(!name) return;
+  if($('#fShop').value==='__neu'&&!$('#fShopNew').value.trim()){$('#fShopNew').focus();return}
+  const sh=dlgShop();
   if(editId){
-    const id=editId,v={name,marke:$('#fMarke').value.trim(),kategorie:$('#fKat').value.trim()||'Sonstiges',einheit:$('#fEinh').value,menge:$('#fMenge').value.trim(),geschaeft:$('#fShop').value};
+    const id=editId,v={name,marke:$('#fMarke').value.trim(),kategorie:$('#fKat').value.trim()||'Sonstiges',einheit:$('#fEinh').value,menge:$('#fMenge').value.trim(),geschaeft:sh.id};
     $('#dlg').close();editId=null;
-    change('Bearbeitet: '+name,d=>{const x=d.katalog.find(x=>x.id===id);if(!x)return;Object.assign(x,v);if(!x.menge)delete x.menge;if(!x.geschaeft)x.geschaeft='sonstiges';});
+    change('Bearbeitet: '+name,d=>{addDlgShop(d,sh);const x=d.katalog.find(x=>x.id===id);if(!x)return;Object.assign(x,v);if(!x.menge)delete x.menge;if(!x.geschaeft)x.geschaeft='sonstiges';});
     return;
   }
-  const p={id:'p'+Date.now().toString(36),name,marke:$('#fMarke').value.trim(),kategorie:$('#fKat').value.trim()||'Sonstiges',geschaeft:$('#fShop').value,einheit:$('#fEinh').value};
+  const p={id:'p'+Date.now().toString(36),name,marke:$('#fMarke').value.trim(),kategorie:$('#fKat').value.trim()||'Sonstiges',geschaeft:sh.id,einheit:$('#fEinh').value};
   const mg=$('#fMenge').value.trim(); if(mg) p.menge=mg;
   if(scanEan) p.eans=[scanEan];
   p.angelegt=today();
@@ -572,6 +586,7 @@ $('#dlgForm').onsubmit=e=>{
   (async()=>{
     if(!p.geschaeft){p.geschaeft=await askShop(p);if(!p.geschaeft)return}
     await change('Neu: '+label(p),d=>{
+      addDlgShop(d,sh);
       if(scanEan) for(const x of d.katalog) if(x.eans) x.eans=x.eans.filter(c=>c!==scanEan);
       if(!d.katalog.some(x=>x.id===p.id))d.katalog.push(p);
       if(toList) putOnList(d,p.id,e=>{e.anzahl=stepOf(p)});
@@ -1067,7 +1082,7 @@ function renderExtras(){
   $('#addShop')&&($('#addShop').onclick=()=>{addingShop=true;render();$('#newShop').focus()});
   $('#newShopX')&&($('#newShopX').onclick=()=>{addingShop=false;render()});
   const mk=()=>{const name=$('#newShop').value.trim();if(!name)return;addingShop=false;
-    const id=name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)+'-'+Date.now().toString(36).slice(-4);
+    const id=newShopId(name);
     change('Neues Geschäft: '+name,d=>{if(!d.geschaefte.some(g=>g.id===id))d.geschaefte.push({id,name})})};
   $('#newShopOk')&&($('#newShopOk').onclick=mk);
   $('#newShop')&&($('#newShop').onkeydown=e=>{if(e.key==='Enter')mk()});
