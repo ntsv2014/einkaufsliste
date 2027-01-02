@@ -185,12 +185,19 @@ nav button.on .dot{box-shadow:0 0 0 1.5px var(--bg)}
 .cartb.c-e{background:#f7c600;color:#111}.cartb.c-b{background:#1d4fa8;color:#fff}.cartb.c-o{background:#6b7280;color:#fff}
 .cartb .ck{position:absolute;right:-5px;top:-6px;width:19px;height:19px;border-radius:50%;background:#16a34a;color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 2px var(--card)}
 .wheeldlg{width:min(86vw,340px)}
-.wheelbox{position:relative;height:220px}
-#wheel{height:220px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-#wheel::-webkit-scrollbar{display:none}
-#wheel .wpad{height:88px}
-#wheel .wi{height:44px;line-height:44px;text-align:center;font-size:17px;scroll-snap-align:center;color:var(--mute);cursor:pointer}
-#wheel .wi.sel{color:var(--fg);font-weight:800;font-size:20px}
+.wheelbox{position:relative;height:220px;display:flex}
+.wcol{flex:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wcol::-webkit-scrollbar{display:none}
+.wcol .wpad{height:88px}
+.wcol .wi{height:44px;line-height:44px;text-align:center;font-size:17px;scroll-snap-align:center;color:var(--mute);cursor:pointer}
+.wcol .wi.sel{color:var(--fg);font-weight:800;font-size:20px}
+#padNum{flex:1;height:44px;line-height:44px;margin-top:88px;text-align:center;font-size:24px;font-weight:800}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+#pad button{border:0;border-radius:10px;padding:0;height:46px;font-size:20px;font-weight:600;background:var(--btn2);color:var(--fg)}
+.padOn .wheelbox{height:132px}.padOn .wcol{height:132px}.padOn .wpad{height:44px}.padOn #padNum{margin-top:44px}.padOn .wsel{top:44px}
+#padNum[hidden],#pad[hidden],.wcol[hidden]{display:none}
+#bPad{flex:none;border:0;border-radius:10px;width:44px;height:44px;display:grid;place-items:center;background:var(--btn2);color:var(--fg)}
+#bPad.on{background:var(--hdr);color:#fff}
 .wsel{position:absolute;left:0;right:0;top:88px;height:44px;border-top:2px solid var(--line);border-bottom:2px solid var(--line);pointer-events:none}
 .qbtn{touch-action:none;user-select:none;-webkit-user-select:none}
 .qbtn.dragging{outline:2px solid var(--acc)}
@@ -249,8 +256,10 @@ nav button.on .dot{box-shadow:0 0 0 1.5px var(--bg)}
   <div class="row" style="margin-top:4px"><button class="btn sec" id="revX">Verwerfen</button><button class="btn" id="revOk">Übernehmen</button></div>
 </dialog>
 <dialog id="dWheel" class="wheeldlg">
-  <h3 id="wheelT" style="margin:0 0 8px;font-size:16px"></h3>
-  <div class="wheelbox"><div id="wheel"></div><div class="wsel"></div></div>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h3 id="wheelT" style="margin:0;font-size:16px;flex:1;min-width:0;overflow-wrap:anywhere"></h3>
+    <button type="button" id="bPad" title="Menge eintippen" aria-label="Menge eintippen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><path d="M8 6.5h8v3H8z"/><path d="M8.2 13.5h.01M12 13.5h.01M15.8 13.5h.01M8.2 17.5h.01M12 17.5h.01M15.8 17.5h.01" stroke-width="2.6"/></svg></button></div>
+  <div class="wheelbox"><div id="wheel" class="wcol"></div><div id="padNum" hidden></div><div id="wheelU" class="wcol"></div><div class="wsel"></div></div>
+  <div id="pad" hidden><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="⌫">⌫</button></div>
   <div class="row" style="margin-top:8px"><button class="btn sec" id="wheelX" style="margin:0">Abbrechen</button><button class="btn" id="wheelOk" style="margin:0">OK</button></div>
 </dialog>
 <dialog id="dShop">
@@ -422,9 +431,9 @@ function renderBlocked(){
 }
 
 /* ---------- Logik ---------- */
-/* Einmalige Artikel stehen nicht im Katalog, sondern nur im Listeneintrag: {id, anzahl, bei:<Geschäft>, frei:{name}} –
+/* Einmalige Artikel stehen nicht im Katalog, sondern nur im Listeneintrag: {id, anzahl, bei:<Geschäft>, frei:{name, einheit?}} –
    nach dem Einkauf oder Löschen sind sie weg und zählen nicht zur Historie */
-const freeProd=l=>l?.frei?{id:l.id,name:l.frei.name,marke:'',kategorie:'Sonstiges',geschaeft:l.bei,einheit:'Stück',frei:true}:undefined;
+const freeProd=l=>l?.frei?{id:l.id,name:l.frei.name,marke:'',kategorie:'Sonstiges',geschaeft:l.bei,einheit:l.frei.einheit||'Stück',frei:true}:undefined;
 const prod=id=>data.katalog.find(p=>p.id===id)||freeProd(data.liste.find(l=>l.id===id));
 const label=p=>p.marke?`${p.marke} ${p.name}`:p.name;
 function freq(){const f={};for(const h of data.historie)f[h.id]=(f[h.id]||0)+1;return f}
@@ -698,7 +707,7 @@ async function addOnce(text,sh){
   if(data.liste.some(l=>same(l)&&!l.erledigt)){render();setStatus('Steht schon auf der Liste');return}
   const id=data.liste.find(same)?.id||('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
   setStatus(`${name} einmalig auf die ${shopName(sh)}-Liste`);
-  await change('+ '+name+' (einmalig)',d=>putOnList(d,id,e=>{e.frei={name};e.anzahl=1},sh));
+  await change('+ '+name+' (einmalig)',d=>putOnList(d,id,e=>{e.frei={...e.frei,name};e.anzahl=1},sh));
 }
 function renderHome(){
   const on={}; for(const l of data.liste) if(!l.erledigt&&!l.frei){const k=prod(l.id)?.kategorie;if(k)on[k]=(on[k]||0)+1}
@@ -742,24 +751,58 @@ function wheelValues(p){
   for(let x=st;x<=max+1e-9;x=Math.round((x+st)*100)/100) v.push(x);
   return v;
 }
+/* Dialog mit zwei Walzen (Zahl und Einheit); der Taschenrechner-Knopf tauscht die Zahlen-Walze gegen ein Tastenfeld.
+   Ergebnis: {n, u} oder null */
 function pickQty(p,cur){
   return new Promise(res=>{
-    const dl=$('#dWheel'), w=$('#wheel'), vals=wheelValues(p), H=44;
-    if(!vals.includes(cur)) vals.push(cur), vals.sort((a,b)=>a-b);
-    $('#wheelT').textContent=label(p);
-    vals.reverse(); /* größte Werte oben: nach unten ziehen = mehr */
-    w.innerHTML='<div class="wpad"></div>'+vals.map(v=>`<div class="wi">${fmtQ(p,v)}</div>`).join('')+'<div class="wpad"></div>';
-    const items=[...w.querySelectorAll('.wi')];
-    const idx=()=>Math.max(0,Math.min(vals.length-1,Math.round(w.scrollTop/H)));
-    const mark=()=>{const k=idx();items.forEach((el,i)=>el.classList.toggle('sel',i===k))};
-    w.onscroll=mark;
-    items.forEach((el,i)=>el.onclick=()=>w.scrollTo({top:i*H,behavior:'smooth'}));
+    const dl=$('#dWheel'), w=$('#wheel'), wu=$('#wheelU'), H=44, units=Object.keys(EINH);
+    let n=cur, u=unitOf(p), base={n,u}, vals=[], pad=false, txt='', fresh=true;
+    const idx=(el,len)=>Math.max(0,Math.min(len-1,Math.round(el.scrollTop/H)));
+    const mark=(el,k)=>el.querySelectorAll('.wi').forEach((x,i)=>x.classList.toggle('sel',i===k));
+    const fill=(el,list)=>{el.innerHTML='<div class="wpad"></div>'+list.map(t=>`<div class="wi">${t}</div>`).join('')+'<div class="wpad"></div>';
+      el.querySelectorAll('.wi').forEach((x,i)=>x.onclick=()=>el.scrollTo({top:i*H,behavior:'smooth'}))};
+    const nums=()=>{
+      vals=wheelValues({einheit:u}); if(!vals.includes(n)) vals.push(n);
+      vals.sort((a,b)=>b-a); /* größte Werte oben: nach unten ziehen = mehr */
+      fill(w,vals.map(fmtN)); w.scrollTop=vals.indexOf(n)*H; mark(w,vals.indexOf(n));
+    };
+    /* andere Einheit: g↔kg und ml↔l umrechnen, sonst Zahl behalten, wenn sie zur Einheit passt */
+    const conv=()=>{
+      if(u===base.u) return base.n;
+      const F={g:['m',1],kg:['m',1000],ml:['v',1],l:['v',1000]}, a=F[base.u], b=F[u];
+      if(a&&b&&a[0]===b[0]){const x=Math.round(base.n*a[1]/b[1]*100)/100;if(x>0)return x}
+      return wheelValues({einheit:u}).includes(base.n)?base.n:defQty({...p,einheit:u});
+    };
+    const show=()=>{$('#padNum').textContent=txt||'0'};
+    const mode=on=>{
+      pad=on; dl.classList.toggle('padOn',on); $('#bPad').classList.toggle('on',on);
+      w.hidden=on; $('#padNum').hidden=!on; $('#pad').hidden=!on;
+      if(on){txt=fmtN(n);fresh=true;show()} else {base={n,u};nums()}
+      wu.scrollTop=units.indexOf(u)*H; mark(wu,units.indexOf(u));
+    };
+    w.onscroll=()=>{if(pad)return;const k=idx(w,vals.length);mark(w,k);if(vals[k]!==n){n=vals[k];base={n,u}}};
+    wu.onscroll=()=>{const k=idx(wu,units.length);mark(wu,k);if(units[k]===u)return;u=units[k];if(!pad){n=conv();nums()}};
+    $('#pad').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+      const k=b.dataset.k;
+      if(k==='⌫') txt=fresh?'':txt.slice(0,-1);
+      else{
+        const t=(fresh?'':txt)+k, t2=t===','?'0,':t.replace(/^0+(?=\d)/,'');
+        if(!/^\d{1,5}(,\d{0,2})?$/.test(t2)) return;
+        txt=t2;
+      }
+      fresh=false; const v=parseFloat(txt.replace(',','.')); if(v>0) n=v; show();
+    });
+    $('#bPad').onclick=()=>mode(!pad);
     const done=v=>{dl.close();res(v)};
-    $('#wheelOk').onclick=()=>done(vals[idx()]);
+    $('#wheelOk').onclick=()=>{
+      if(pad&&!(parseFloat(txt.replace(',','.'))>0)){txt='';fresh=true;show();navigator.vibrate?.(60);return}
+      done({n,u});
+    };
     $('#wheelX').onclick=()=>done(null);
     dl.oncancel=ev=>{ev.preventDefault();done(null)};
-    dl.showModal();
-    w.scrollTop=vals.indexOf(cur)*H; mark();
+    $('#wheelT').textContent=label(p);
+    fill(wu,units.map(x=>SHORT[x]||x));
+    dl.showModal(); mode(false);
   });
 }
 /* Menge direkt am Feld drehen: Finger auflegen und nach oben/unten ziehen; kurzes Tippen öffnet die große Walze */
@@ -795,7 +838,18 @@ function bindQtyDrag(btn){
 }
 async function qtyClick(id){
   const p=prod(id), e=openEntry(id), cur=cnt[id]??(e?.anzahl||suggest(id));
-  const v=await pickQty(p,cur); if(v==null||v===cur) return;
+  const r=await pickQty(p,cur); if(!r) return;
+  const v=r.n, u=r.u;
+  if(u!==unitOf(p)){
+    /* Einheit gehört zum Produkt (gilt ab jetzt immer), bei einmaligen Artikeln zum Listeneintrag */
+    if(e) delete cnt[id]; else cnt[id]=v;
+    return change(`= ${fmtN(v)} ${unitTxt(u,v)} ${label(p)}`,d=>{
+      const x=d.katalog.find(x=>x.id===id), l=d.liste.find(l=>l.id===id);
+      if(x) x.einheit=u; else if(l?.frei) l.frei.einheit=u;
+      if(e&&(x||l)) putOnList(d,id,y=>{y.anzahl=v});
+    });
+  }
+  if(v===cur) return;
   if(e){delete cnt[id];setOnList(id,v)} else {cnt[id]=v;render()}
 }
 function bindRows(){
