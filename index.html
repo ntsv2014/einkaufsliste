@@ -69,6 +69,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog input,dialog select{width:100%;font-size:16px;padding:10px;margin:4px 0 10px;border:1px solid var(--line);border-radius:8px}
 dialog label{font-size:13px;color:var(--mute)}
 .row{display:flex;gap:8px}
+.newrow{margin:4px 0 8px}.newrow .btn{margin:0;flex:1;padding:10px 6px;font-size:15px}.newrow small{display:block;font-weight:400;font-size:12px;color:var(--mute);margin-top:2px}
 .saleBig{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:#dc2626;color:#fff;font-size:24px;font-weight:800}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
 .tile{position:relative;background:var(--card);border:0;border-radius:14px;padding:14px 6px 10px;text-align:center;font-size:13px;font-weight:600;color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.06);min-height:96px}
@@ -421,7 +422,10 @@ function renderBlocked(){
 }
 
 /* ---------- Logik ---------- */
-const prod=id=>data.katalog.find(p=>p.id===id);
+/* Einmalige Artikel stehen nicht im Katalog, sondern nur im Listeneintrag: {id, anzahl, bei:<Geschäft>, frei:{name}} –
+   nach dem Einkauf oder Löschen sind sie weg und zählen nicht zur Historie */
+const freeProd=l=>l?.frei?{id:l.id,name:l.frei.name,marke:'',kategorie:'Sonstiges',geschaeft:l.bei,einheit:'Stück',frei:true}:undefined;
+const prod=id=>data.katalog.find(p=>p.id===id)||freeProd(data.liste.find(l=>l.id===id));
 const label=p=>p.marke?`${p.marke} ${p.name}`:p.name;
 function freq(){const f={};for(const h of data.historie)f[h.id]=(f[h.id]||0)+1;return f}
 function lastBought(id){let d='';for(const h of data.historie)if(h.id===id&&h.datum>d)d=h.datum;return d}
@@ -487,7 +491,7 @@ function finish(s=shop,auto=false){
       d.reihenfolge??={}; d.reihenfolge[s]??={};
       seq.forEach((p,i)=>d.reihenfolge[s][p.id]=slots[i]);
     }
-    for(const l of done) d.historie.push({id:l.id,datum:l.um?new Date(l.um).toISOString().slice(0,10):today(),anzahl:l.anzahl||1,wer:cfg.name||''});
+    for(const l of done) if(!l.frei) d.historie.push({id:l.id,datum:l.um?new Date(l.um).toISOString().slice(0,10):today(),anzahl:l.anzahl||1,wer:cfg.name||''});
     d.liste=d.liste.filter(l=>!done.includes(l));
   });
 }
@@ -537,7 +541,7 @@ $('#fScanNew').onclick=async()=>{
 };
 let editId=null;
 function editProduct(id){
-  const p=prod(id); if(!p) return;
+  const p=prod(id); if(!p||p.frei) return;
   newProduct();
   editId=id;$('#dlgT').textContent='Artikel bearbeiten';$('#fOk').textContent='Speichern';
   $('#fName').value=p.name;$('#fMarke').value=p.marke||'';$('#fKat').value=p.kategorie;$('#fMenge').value=p.menge||'';
@@ -682,13 +686,27 @@ async function send(id,at){
   }
   delete cnt[id]; setOnList(id,n);
 }
+/* Unter den Suchtreffern: einmalig auf die Liste oder als neues Produkt in den Katalog */
+const newRow=(sh='')=>query.trim()?`<div class="newrow"><div class="otherH">„${esc(query.trim())}“ …</div><div class="row">
+  <button class="btn sec" data-once="${esc(sh)}">Auf die Liste<small>nur dieses Mal</small></button>
+  <button class="btn sec" data-new="1">＋ Neues Produkt<small>im Katalog anlegen</small></button></div></div>`:'';
+async function addOnce(text,sh){
+  const name=text.trim(); if(!name) return;
+  if(!sh){sh=await askShop({name});if(!sh) return}
+  const same=l=>l.frei&&l.bei===sh&&l.frei.name.toLowerCase()===name.toLowerCase();
+  query='';
+  if(data.liste.some(l=>same(l)&&!l.erledigt)){render();setStatus('Steht schon auf der Liste');return}
+  const id=data.liste.find(same)?.id||('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
+  setStatus(`${name} einmalig auf die ${shopName(sh)}-Liste`);
+  await change('+ '+name+' (einmalig)',d=>putOnList(d,id,e=>{e.frei={name};e.anzahl=1},sh));
+}
 function renderHome(){
-  const on={}; for(const l of data.liste) if(!l.erledigt){const k=prod(l.id)?.kategorie;if(k)on[k]=(on[k]||0)+1}
+  const on={}; for(const l of data.liste) if(!l.erledigt&&!l.frei){const k=prod(l.id)?.kategorie;if(k)on[k]=(on[k]||0)+1}
   let html=`<div class="add"><input id="q" placeholder="Alle Produkte durchsuchen…" autocomplete="off" value="${esc(query)}"><button class="scanb" id="bScan" title="Barcode scannen">${BC_ICON}</button></div>`;
   if(query){
     const q=query.toLowerCase(), f=freq();
     const hits=data.katalog.filter(p=>label(p).toLowerCase().includes(q)).sort((a,b)=>(f[b.id]||0)-(f[a.id]||0)).slice(0,25);
-    html+=hits.map(prow).join('')+`<button class="btn sec" data-new="1">＋ „${esc(query)}“ als neuen Artikel anlegen</button>`;
+    html+=hits.map(prow).join('')+newRow();
   }else{
     const nSale=data.katalog.filter(onSale).length, nAlt=altSale().length, warn=saleWarn();
     html+=`<div class="tiles">${nSale||nAlt||warn?`<button class="tile saleTile" data-g="${SALE_G}"><span class="e"><span class="saleBig">%</span></span>Angebote${warn?'<span class="warnB" title="Angebote-Aktualisierung mit Fehlern">⚠</span>':''}${nSale?`<span class="n">${nSale}</span>`:''}</button>`:''}${groups().map(k=>`<button class="tile" data-g="${esc(k)}"><span class="e">${ICON[k]||'📦'}</span>${esc(k)}${on[k]?`<span class="n">${on[k]}</span>`:''}</button>`).join('')}</div>`;
@@ -787,6 +805,7 @@ function bindRows(){
   m.querySelectorAll('[data-cart]').forEach(b=>b.onclick=()=>cartClick(b.dataset.cart,b.dataset.at));
   m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(b.dataset.edit));
   m.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>send(b.dataset.send));
+  m.querySelectorAll('[data-once]').forEach(b=>b.onclick=()=>addOnce(query,b.dataset.once));
   m.querySelectorAll('[data-new]').forEach(e=>e.onclick=newProduct);
 }
 function bindSearch(){
@@ -1050,7 +1069,7 @@ function go(v,s){query='';panel=null;xq=null;addingShop=false;openX=null;editNot
 $('#bHome').onclick=()=>go('home');
 function listRow(l){const p=prod(l.id);return `<div class="swipe"><div class="sw-del">🗑 Löschen</div><div class="sw-ok">${l.erledigt?'↺ Zurück':'✓ Erledigt'}</div>
       <div class="item tint ${l.erledigt?'done':''}" style="--h:${hueOf(p.kategorie)}" data-t="${l.id}">
-        <span class="t">${saleTag(p)}${esc(p.name)}${l.bei?` <small class="sonst">(sonst ${esc(shopName(p.geschaeft))})</small>`:''}${p.marke?` <small>${esc(p.marke)}</small>`:''}</span>
+        <span class="t">${saleTag(p)}${esc(p.name)}${l.frei?' <small class="sonst">(einmalig)</small>':l.bei?` <small class="sonst">(sonst ${esc(shopName(p.geschaeft))})</small>`:''}${p.marke?` <small>${esc(p.marke)}</small>`:''}</span>
         <span class="qty">${fmtQ(p,l.anzahl||1)}</span></div></div>`}
 /* Tippen oder nach links wischen = erledigt (bzw. zurück), nach rechts wischen = löschen */
 function bindList(){
@@ -1060,7 +1079,7 @@ function bindList(){
     /* Langes Drücken (0,55 s ohne Bewegung) öffnet die Produktkarte */
     const noLp=()=>{clearTimeout(lp);lp=null};
     el.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;drag=false;moved=false;pid=e.pointerId;
-      noLp();lp=setTimeout(()=>{lp=null;if(drag)return;moved=true;pid=null;navigator.vibrate?.(15);editProduct(id)},550)};
+      noLp();lp=setTimeout(()=>{lp=null;if(drag)return;moved=true;pid=null;navigator.vibrate?.(15);prod(id)?.frei?qtyClick(id):editProduct(id)},550)};
     el.oncontextmenu=e=>e.preventDefault();
     el.onpointermove=e=>{
       if(pid!==e.pointerId) return;
@@ -1164,7 +1183,7 @@ function deleteShop(id){
   if(!confirm(msg)) return;
   change('Geschäft gelöscht: '+shopName(id),d=>{
     const ids=new Set(d.katalog.filter(p=>p.geschaeft===id).map(p=>p.id));
-    d.liste=d.liste.filter(l=>!ids.has(l.id)||(l.bei&&l.bei!==id));
+    d.liste=d.liste.filter(l=>l.frei?l.bei!==id:!ids.has(l.id)||(l.bei&&l.bei!==id));
     for(const l of d.liste) if(l.bei===id) delete l.bei;
     for(const p of d.katalog) if(p.geschaeft===id) p.geschaeft='';
     d.geschaefte=d.geschaefte.filter(g=>g.id!==id);
@@ -1203,7 +1222,7 @@ function shopBody(sh){
       const hits=cand.filter(p=>label(p).toLowerCase().includes(q)||p.kategorie.toLowerCase().includes(q)).sort((a,b)=>score(b)-score(a)).slice(0,12);
       const hitSet=new Set(hits.map(p=>p.id));
       const other=data.katalog.filter(p=>!hitSet.has(p.id)&&(label(p).toLowerCase().includes(q)||p.kategorie.toLowerCase().includes(q))).sort((a,b)=>score(b)-score(a)).slice(0,8);
-      html+=hits.map(p=>prow(p,sh)).join('')+(other.length?`<div class="otherH">Aus anderen Geschäften – kommt auf diese Liste</div>`+other.map(p=>prow(p,sh).replace('<br><small>',`<br><small>${esc(shopName(p.geschaeft))}${p.marke||p.menge?' · ':''}`)).join(''):'')+`<button class="btn sec" data-new="1" style="margin:4px 0 8px">＋ „${esc(query)}“ als neuen Artikel anlegen</button>`;
+      html+=hits.map(p=>prow(p,sh)).join('')+(other.length?`<div class="otherH">Aus anderen Geschäften – kommt auf diese Liste</div>`+other.map(p=>prow(p,sh).replace('<br><small>',`<br><small>${esc(shopName(p.geschaeft))}${p.marke||p.menge?' · ':''}`)).join(''):'')+newRow(sh);
     }
   }else if(panel==='top'){
     const top=[...own].sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name,'de'));
